@@ -1,26 +1,28 @@
 '''
-  _____ _  _ ___   _	___ _  _ ___			
- |_   _| || | __| | |  |_ _| \| | __|   		
-_______________________________________          
-   |_| |_||_|___| |____|___|_|\_|___|   		
+#   _____ _  _ ___   _     ___ _  _ ___
+#  |_   _| || | __| | |   |_ _| \| | __|
+# _______________________________________
+#    | | | || |___| |____|___|_|\_|___|
                                                 
-    _   _  _ ___ __  __   _ _____ ___ ___  _  _ 
-   /_\ | \| |_ _|  \/  | /_\_   _|_ _/ _ \| \| |
-  / _ \| .` || || |\/| |/ _ \| |  | | (_) | .` |
- /_/ \_\_|\_|___|_|  |_/_/ \_\_| |___\___/|_|\_|
-                                                
-View Layer Switcher
+#    ___  ____ _____ _   _ ______   _____ _   _ ______ 
+#   / _ \|  _ \_   _| | | |  ____| / ____| \ | |  ____|
+#  / / \ \ |_) || | | |_| | |__   | |  __|  \| | |__   
+# / / ___ \  _ < | | |  _  |  __|  | | |_ | . ` |  __|  
+/ / / \ \ |_) || | | | | | | |____ | |__| | |\  | |____ 
+/_/   \_\____/ |_| |_| |_|_|______| \_____|_| \_|______|
+
+SceneGenie - Scene Tools & Workflow Utilities
 
 '''
 
 bl_info = {
-    "name": "Render Panel",
-    "description": "Easy navigation of view layers from the 3d view",
+    "name": "SceneGenie",
+    "description": "Scene tools and workflow utilities including view layer management and render region tools",
     "blender": (4, 5, 0),
     "category": "TheLine",
     "author": "Pete.Addington",
     "version": (0, 0, 1),
-    "location": "3d View > N panel > Render Setup",
+    "location": "3d View > N panel > Scene Tools",
     "doc_url": "https://www.thelineanimation.com/",
     "wiki_url":"https://www.thelineanimation.com",
 }

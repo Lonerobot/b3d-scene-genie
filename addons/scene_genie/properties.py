@@ -1,9 +1,87 @@
 import bpy
 
-from bpy.app.handlers import persistent
 
 class ViewLayerItem(bpy.types.PropertyGroup):
     name: bpy.props.StringProperty(name="View Layer Name")
+
+class SceneGenieProperties(bpy.types.PropertyGroup):
+    """Properties for scene tools including crop data and view layer management"""
+    crop_enabled: bpy.props.BoolProperty(
+        name="Crop Enabled",
+        description="Whether crop data has been stored",
+        default=False
+    )
+    render_crop_data: bpy.props.StringProperty(
+        name="Render Crop Data",
+        description="JSON string containing render crop data",
+        default=""
+    )
+    border_min_x: bpy.props.FloatProperty(
+        name="Border Min X",
+        description="Stored minimum X border value",
+        default=0.0,
+        min=0.0,
+        max=1.0
+    )
+    border_max_x: bpy.props.FloatProperty(
+        name="Border Max X",
+        description="Stored maximum X border value",
+        default=1.0,
+        min=0.0,
+        max=1.0
+    )
+    border_min_y: bpy.props.FloatProperty(
+        name="Border Min Y",
+        description="Stored minimum Y border value",
+        default=0.0,
+        min=0.0,
+        max=1.0
+    )
+    border_max_y: bpy.props.FloatProperty(
+        name="Border Max Y",
+        description="Stored maximum Y border value",
+        default=1.0,
+        min=0.0,
+        max=1.0
+    )
+    crop_width: bpy.props.IntProperty(
+        name="Crop Width",
+        description="Width of crop region in pixels",
+        default=0
+    )
+    crop_height: bpy.props.IntProperty(
+        name="Crop Height",
+        description="Height of crop region in pixels",
+        default=0
+    )
+    work_path_name: bpy.props.StringProperty(
+        name="Work Path",
+        description="Work directory path",
+        default=""
+    )
+    asset_name: bpy.props.StringProperty(
+        name="Asset Name",
+        description="Name of the asset",
+        default=""
+    )
+    task_name: bpy.props.StringProperty(
+        name="Task Name",
+        description="Name of the task",
+        default=""
+    )
+    full_project_name: bpy.props.StringProperty(
+        name="Full Project Name",
+        description="Full name of the project",
+        default=""
+    )
+    crop_from_sel_inflation: bpy.props.IntProperty(
+        name="Inflation",
+        description="Expand the bounding box by this percentage on each side",
+        default=10,
+        min=0,
+        max=50,
+        subtype='PERCENTAGE',
+    )
 
 # Property group collection and index for storing view layers
 
@@ -85,8 +163,28 @@ def update_active_view_layer(self, context):
 
 def register():
     bpy.utils.register_class(ViewLayerItem)
+    bpy.utils.register_class(SceneGenieProperties)
     bpy.types.Scene.view_layer_switcher_collection = bpy.props.CollectionProperty(type=ViewLayerItem)
     bpy.types.Scene.view_layer_switcher_index = bpy.props.IntProperty(update=update_active_view_layer)
+    bpy.types.Scene.scene_genie = bpy.props.PointerProperty(type=SceneGenieProperties)
+    
+    # UI toggle properties for collapsible sections
+    bpy.types.Scene.expand_view_layers_ui = bpy.props.BoolProperty(
+        name="Expand View Layers",
+        description="Show/hide view layer switcher section",
+        default=True
+    )
+
+    bpy.types.Scene.expand_crop_tools_ui = bpy.props.BoolProperty(
+        name="Expand Crop Tools",
+        description="Show/hide crop tools section",
+        default=False
+    )
+    bpy.types.Scene.expand_crop_adjustment_ui = bpy.props.BoolProperty(
+        name="Expand Crop Adjustment",
+        description="Show/hide render region adjustment sub-section",
+        default=False
+    )
 
     # bpy.app.handlers.depsgraph_update_pre.append(depsgraph_update_pre_handler)
     bpy.app.handlers.depsgraph_update_post.append(depsgraph_update_post_handler)
@@ -95,8 +193,16 @@ def register():
     bpy.app.handlers.save_pre.append(load_post_handler)
 
 def unregister():
+    # Remove UI toggle properties
+    del bpy.types.Scene.expand_view_layers_ui
+    del bpy.types.Scene.expand_crop_tools_ui
+    del bpy.types.Scene.expand_crop_adjustment_ui
+    
     del bpy.types.Scene.view_layer_switcher_collection
     del bpy.types.Scene.view_layer_switcher_index
+    del bpy.types.Scene.scene_genie
+    
+    bpy.utils.unregister_class(SceneGenieProperties)
     bpy.utils.unregister_class(ViewLayerItem)
 
     # bpy.app.handlers.depsgraph_update_pre.remove(depsgraph_update_pre_handler)

@@ -1,6 +1,5 @@
 import bpy
 import json
-from mathutils import Vector
 
 from ..utils.crop_utils import CropUtils
 
@@ -17,29 +16,16 @@ class OT_store_render_crop(bpy.types.Operator):
 
     def execute(self, context):
 
-        scene = context.scene
-        props = scene.Render_Setup_Properties
-        # Example render crop data
+        if not context.scene.render.use_border:
+            self.report({'WARNING'}, "No render border is set. Use Ctrl+B in the viewport to define a crop region first.")
+            return {'CANCELLED'}
+
         render_crop_schema = CropUtils.crop_json_schema()
-        # Convert render crop schema dictionary to JSON string
         render_crop_json = json.loads(render_crop_schema)
-        # calculate the crop region data 
-        
-        updated_data = CropUtils.calculate_render_crop(render_crop_json)
-        # Store the calculated JSON string as a scene string property   
-        updated_str_data = json.dumps(updated_data)
-        props.render_crop_data = updated_str_data
-        # store the specific Blender border values (so this can be retrieved if needed)
-        props.border_min_x = scene.render.border_min_x
-        props.border_max_x = scene.render.border_max_x
-        props.border_min_y = scene.render.border_min_y
-        props.border_max_y = scene.render.border_max_y  
 
-        context.scene.render.stamp_note_text = CropUtils.format_node_parameters(updated_data)
-        props.crop_enabled = True
-        logger.debug(f'props.render_crop_data - {render_crop_json}')        
-        self.report({'INFO'}, f"Render crop data stored successfully")
+        CropUtils.calculate_render_crop(render_crop_json)
 
+        self.report({'INFO'}, "Render crop data stored successfully")
         return {'FINISHED'}
     
 # Operator to retrieve render crop data
@@ -55,14 +41,21 @@ class OT_retrieve_render_crop(bpy.types.Operator):
        
         try:
             scene = context.scene
-            props = scene.Render_Setup_Properties
-            scene.render.border_min_x = props.border_min_x 
-            scene.render.border_max_x = props.border_max_x 
+            props = scene.scene_genie
+
+            if not props.crop_enabled:
+                self.report({'WARNING'}, "No saved crop data to restore.")
+                return {'CANCELLED'}
+
+            scene.render.border_min_x = props.border_min_x
+            scene.render.border_max_x = props.border_max_x
             scene.render.border_min_y = props.border_min_y
             scene.render.border_max_y = props.border_max_y
+            scene.render.use_border = True
+            scene.render.use_crop_to_border = True
             self.report({'INFO'}, "Render crop data retrieved successfully")
-        except:
-            self.report({'WARNING'}, "Invalid render crop data format")
+        except Exception as e:
+            self.report({'WARNING'}, f"Failed to restore render crop: {e}")
             return {'CANCELLED'}
         
         return {'FINISHED'}
@@ -78,7 +71,7 @@ class OT_save_preset_to_file(bpy.types.Operator):
     def execute(self, context):
         # Retrieve render crop data JSON string from scene property
         scene = context.scene
-        props = scene.Render_Setup_Properties
+        props = scene.scene_genie
         
         if not props.render_crop_data:
             self.report({'WARNING'}, "No render crop data found")
@@ -94,7 +87,7 @@ class OT_save_preset_to_file(bpy.types.Operator):
         return {'FINISHED'}
 
     def invoke(self, context, event):
-        props = context.scene.Render_Setup_Properties
+        props = context.scene.scene_genie
         self.filepath = f'{props.work_path_name}/{props.asset_name}_{context.scene.name}_render_crop.json'
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
@@ -116,7 +109,7 @@ class OT_load_preset_from_file(bpy.types.Operator):
             if render_crop_json:
                 # restored_data = CropUtils.restore_render_crop(render_crop_json)
                 scene = context.scene
-                props = scene.Render_Setup_Properties
+                props = scene.scene_genie
 
                 scene.render.border_min_x = props.border_min_x = render_crop_json['border']['border_min_x']
                 scene.render.border_max_x = props.border_max_x = render_crop_json['border']['border_max_x']
@@ -131,7 +124,7 @@ class OT_load_preset_from_file(bpy.types.Operator):
         return {'FINISHED'}
 
     def invoke(self, context, event):
-        props = context.scene.Render_Setup_Properties
+        props = context.scene.scene_genie
         self.filepath = f'{props.work_path_name}/{props.asset_name}_{context.scene.name}_render_crop.json'
         context.window_manager.fileselect_add(self)
         return {'RUNNING_MODAL'}
@@ -145,14 +138,11 @@ class OT_create_nuke_transform_node(bpy.types.Operator):
     def execute(self, context):
         try:
             # crop_location = CropUtils.get_bottom_corner_position(context)
-            props = context.scene.Render_Setup_Properties
-            if props.render_crop_data:  
-                render_crop_json = json.loads( props.render_crop_data)
-                nuke_tm_node = CropUtils.format_node_parameters(render_crop_json )
-                from PySide2 import QtWidgets
-                clipboard = QtWidgets.QApplication.clipboard()
-                assert clipboard, "Must have running QApplication instance"
-                clipboard.setText(nuke_tm_node)  
+            props = context.scene.scene_genie
+            if props.render_crop_data:
+                render_crop_json = json.loads(props.render_crop_data)
+                nuke_tm_node = CropUtils.format_node_parameters(render_crop_json)
+                context.window_manager.clipboard = nuke_tm_node
         except Exception as e:
             self.report({'ERROR'}, f"Failed to copy Nuke node data: {e}")
 

@@ -1,6 +1,6 @@
 import bpy
 import json
-from mathutils import Vector
+import copy
 
 from .log import LoggerFactory
 logger = LoggerFactory.logger_obj()
@@ -55,81 +55,78 @@ class CropUtils:
     @staticmethod
     def calculate_render_crop(json_data):
 
-        # make a copy of the dict to make sure we aren't getting anything reset
-
-        data = json_data.copy()
+        data = copy.deepcopy(json_data)
 
         scene = bpy.context.scene
-        rProps = bpy.context.scene.Render_Setup_Properties
+        rProps = bpy.context.scene.scene_genie
 
         min_x = scene.render.border_min_x
         max_x = scene.render.border_max_x
         min_y = scene.render.border_min_y
         max_y = scene.render.border_max_y
 
-        res_x = scene.render.resolution_x
-        res_y = scene.render.resolution_y
+        # Apply resolution percentage — this is the actual rendered pixel size,
+        # not the base resolution. All pixel coords must use this.
+        res_pct = scene.render.resolution_percentage / 100.0
+        eff_res_x = int(scene.render.resolution_x * res_pct)
+        eff_res_y = int(scene.render.resolution_y * res_pct)
 
-        top_left = (int(res_x * min_x), int(res_y * max_y))
-        bot_left = (int(res_x * min_x), int(res_y * min_y))
-        top_right = (int(res_x * max_x), int(res_y * max_y))
-        bot_right = (int(res_x * max_x), int(res_y * min_y))
+        # Pixel-precise corners: truncate each coord independently (matches
+        # Blender's own internal border pixel snapping)
+        px_min_x = int(eff_res_x * min_x)
+        px_max_x = int(eff_res_x * max_x)
+        px_min_y = int(eff_res_y * min_y)
+        px_max_y = int(eff_res_y * max_y)
 
-        crop_dimensions =  (Vector(top_right) - Vector(top_left)) + (Vector(top_right) - Vector(bot_right))
-        logger.debug (f'crop_dimensions {crop_dimensions}') 
+        crop_x = px_max_x - px_min_x
+        crop_y = px_max_y - px_min_y
 
-        # crop_width = Vector(top_right) - Vector(top_left)
-        # crop_height = Vector(top_right) - Vector(bot_right)
-        # logger.debug (f'crop width, height {crop_width} {crop_height}') 
-        # data['crop_resolution']['crop_resolution_x'] = crop_width.x
-        # data['crop_resolution']['crop_resolution_y'] = crop_height.y
-
-        crop_x = int(crop_dimensions.x)
-        crop_y = int(crop_dimensions.y)
+        logger.debug(f'crop_dimensions {crop_x} x {crop_y} (effective res {eff_res_x}x{eff_res_y} @ {scene.render.resolution_percentage}%)')
 
         data['crop_resolution']['crop_resolution_x'] = crop_x
         data['crop_resolution']['crop_resolution_y'] = crop_y
 
-        rProps.crop_width = crop_x
-        rProps.crop_height = crop_y
-
         data['scene'] = scene.name
 
-        data['render']['resolution_x'] = res_x
-        data['render']['resolution_y'] = res_y
+        # Store effective (percentage-adjusted) resolution so Nuke offsets are correct
+        data['render']['resolution_x'] = eff_res_x
+        data['render']['resolution_y'] = eff_res_y
 
         data['border']['border_min_x'] = min_x
         data['border']['border_max_x'] = max_x
         data['border']['border_min_y'] = min_y
         data['border']['border_max_y'] = max_y
 
-        data['rect']['top_left']['x'] = int(res_x * min_x)
-        data['rect']['top_left']['y'] = int(res_y * max_y)
+        data['rect']['top_left']['x']  = px_min_x
+        data['rect']['top_left']['y']  = px_max_y
+        data['rect']['top_right']['x'] = px_max_x
+        data['rect']['top_right']['y'] = px_max_y
+        data['rect']['bot_left']['x']  = px_min_x
+        data['rect']['bot_left']['y']  = px_min_y
+        data['rect']['bot_right']['x'] = px_max_x
+        data['rect']['bot_right']['y'] = px_min_y
 
-        data['rect']['top_right']['x'] = int(res_x * max_x)
-        data['rect']['top_right']['y'] = int(res_y * max_y)
-
-        data['rect']['bot_left']['x'] = int(res_x * min_x)
-        data['rect']['bot_left']['y'] = int(res_y * min_y)
-
-        data['rect']['bot_right']['x'] = int(res_x * max_x)
-        data['rect']['bot_right']['y'] = int(res_y * min_y)
-
-        logger.debug(f'calculate_render_crop - {data}')
-        # add the data to the EXR metadata
-
-        data['asset'] = rProps.asset_name
-        data['task'] = rProps.task_name
+        data['asset']   = rProps.asset_name
+        data['task']    = rProps.task_name
         data['project'] = rProps.full_project_name
 
-        str_json = json.dumps(data)
+        logger.debug(f'calculate_render_crop - {data}')
 
-        scene.render.use_border = True
+        # Store all computed values back to the scene property group
+        rProps.crop_width   = crop_x
+        rProps.crop_height  = crop_y
+        rProps.border_min_x = min_x
+        rProps.border_max_x = max_x
+        rProps.border_min_y = min_y
+        rProps.border_max_y = max_y
+        rProps.render_crop_data = json.dumps(data)
+        rProps.crop_enabled = True
+
+        # Apply into Blender's render border system
+        scene.render.use_border        = True
         scene.render.use_crop_to_border = True
-        scene.render.use_stamp_note = True
-        scene.render.stamp_note_text = CropUtils.format_node_parameters(data)
-
-        rProps.render_crop_data = str_json
+        scene.render.use_stamp_note    = True
+        scene.render.stamp_note_text   = CropUtils.format_node_parameters(data)
 
         return data
 
