@@ -1,4 +1,5 @@
 import bpy
+from bpy.app.handlers import persistent
 
 
 class ViewLayerItem(bpy.types.PropertyGroup):
